@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Vault Probe
+## Notes: Phase 0 diagnostics for Vault: what WoW Forever's guild bank API really does. Not the collector.
+## Author: Faye
+## Version: 0.1.0
+## SavedVariables: VaultProbeDB
+
+VaultProbe.lua

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vault paste check</title>
+<!-- Phase 0: open this file in a browser on the PC that runs the game. It checks what survives copying out
+     of Vault Probe's box: the test strings from /vprobe edit, and export strings from /vprobe export.
+     Nothing leaves this page. -->
+<style>
+  :root {
+    --night: #07060b; --wall: #121019; --ink: #e9e2d6; --muted: #8f8698; --line: rgba(233, 226, 214, 0.17);
+    --lamp: #ffb35c; --moon: #c9d4ff; --accent: #e0707a;
+    --serif: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+    --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--night); color: var(--ink); font-family: var(--serif); line-height: 1.55; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-weight: 500; margin: 0 0 4px; }
+  p.lede { color: var(--muted); margin: 0 0 24px; }
+  label { display: block; font-family: var(--mono); font-size: 0.8rem; color: var(--muted); margin: 16px 0 6px; }
+  textarea { width: 100%; height: 180px; background: var(--wall); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px; font-family: var(--mono); font-size: 0.75rem; }
+  input { background: var(--wall); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px 10px; font-family: var(--mono); width: 12em; }
+  button { background: none; color: var(--lamp); border: 1px solid var(--lamp); border-radius: 999px;
+    padding: 6px 16px; font-family: var(--mono); cursor: pointer; margin-top: 12px; }
+  pre { background: var(--wall); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    font-family: var(--mono); font-size: 0.75rem; white-space: pre-wrap; word-break: break-all; max-height: 420px; overflow: auto; }
+  .ok { color: var(--moon); } .bad { color: var(--accent); }
+  section { border-top: 1px solid var(--line); margin-top: 32px; padding-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>vault paste check</h1>
+  <p class="lede">What survives the copy out of the game. Paste, then check.</p>
+
+  <section>
+    <h2>a test string</h2>
+    <label for="len">the length you asked /vprobe edit for</label>
+    <input id="len" type="number" value="10000" min="1">
+    <label for="test">paste it here</label>
+    <textarea id="test" spellcheck="false"></textarea>
+    <button id="check">check</button>
+    <pre id="testOut">—</pre>
+    <button id="make">make a test string to paste into the game (/vprobe pastein)</button>
+  </section>
+
+  <section>
+    <h2>an export string</h2>
+    <label for="export">paste what /vprobe export showed (starts VP1:)</label>
+    <textarea id="export" spellcheck="false"></textarea>
+    <button id="decode">decode</button>
+    <pre id="exportOut">—</pre>
+  </section>
+</main>
+<script>
+  const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+  // The same Park-Miller string and checksum as VaultProbe.lua.
+  function testString(length) {
+    let s = 1;
+    const out = new Array(length);
+    for (let i = 0; i < length; i++) {
+      s = (s * 48271) % 2147483647;
+      out[i] = ALPHABET[s % 64];
+    }
+    return out.join('');
+  }
+  function checksum(text) {
+    let h = 0;
+    for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) % 4294967296;
+    return h;
+  }
+
+  const $ = (id) => document.getElementById(id);
+
+  $('check').onclick = () => {
+    const length = Number($('len').value);
+    const raw = $('test').value;
+    const got = raw.replace(/\s+/g, '');
+    const want = testString(length);
+    let firstDiff = -1;
+    for (let i = 0; i < Math.max(got.length, want.length); i++) if (got[i] !== want[i]) { firstDiff = i; break; }
+    const ok = firstDiff === -1;
+    $('testOut').innerHTML =
+      `<span class="${ok ? 'ok' : 'bad'}">${ok ? 'intact' : 'NOT intact'}</span>\n` +
+      `asked for   ${length}\npasted      ${raw.length} chars (${got.length} without whitespace)\n` +
+      `checksum    ${checksum(got)} (expected ${checksum(want)})\n` +
+      (ok ? '' : `first difference at ${firstDiff}${got.length < want.length ? ' (cut short)' : ''}`);
+  };
+
+  $('make').onclick = async () => {
+    const length = Number($('len').value);
+    const text = testString(length);
+    await navigator.clipboard.writeText(text);
+    $('testOut').textContent = `copied ${length} chars, checksum ${checksum(text)}. Paste into /vprobe pastein, then "measure what's here".`;
+  };
+
+  async function inflate(bytes, format) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format));
+    return await new Response(stream).text();
+  }
+
+  $('decode').onclick = async () => {
+    const raw = $('export').value.trim();
+    const m = /^VP1:([a-z]+):([\s\S]*)$/.exec(raw);
+    if (!m) { $('exportOut').innerHTML = '<span class="bad">not a VP1 string</span>'; return; }
+    const [, method, body] = m;
+    let json;
+    const tried = [];
+    try {
+      if (method === 'json') json = body;
+      else {
+        const bin = atob(body.replace(/\s+/g, ''));
+        const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        // Which framing the game's "deflate" uses is one of the things this checks.
+        for (const format of ['deflate-raw', 'deflate', 'gzip']) {
+          try { json = await inflate(bytes, format); tried.push(`${format}: ok`); break; }
+          catch (e) { tried.push(`${format}: ${e.message}`); }
+        }
+      }
+      const data = JSON.parse(json);
+      const tabs = data.tabs ?? [];
+      const lines = [
+        `<span class="ok">decoded</span> (${method}; ${tried.join('; ') || 'no compression'})`,
+        `string ${raw.length} chars -> JSON ${json.length} chars`,
+        `snapshot '${data.label}', bank ${data.bankOpen ? 'open' : 'closed'}, ${tabs.length} tab(s)`,
+        ...tabs.map((t) => `  tab ${t.tab}: ${t.logCount?.['1'] ?? '?'} log entries, ${t.slots?.length ?? 0} filled slots`),
+        `money: ${data.money?.logCount?.['1'] ?? '?'} log entries`,
+        '',
+        JSON.stringify(data, null, 1).slice(0, 20000),
+      ];
+      $('exportOut').innerHTML = lines.map((l, i) => (i === 0 ? l : l.replace(/&/g, '&amp;').replace(/</g, '&lt;'))).join('\n');
+    } catch (e) {
+      $('exportOut').innerHTML = `<span class="bad">could not decode: ${String(e.message).replace(/</g, '&lt;')}</span>\n${tried.join('\n')}`;
+    }
+  };
+</script>
+</body>
+</html>
