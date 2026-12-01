@@ -3,8 +3,9 @@
 About an hour at the bank, plus two quick check-ins later (one about an hour after, one the next day).
 VaultProbe only reads: it never moves items or gold. Every deposit below is one you make by hand.
 
-Each step says what to type. `/vprobe note <text>` stamps the time, so jot what you just did, in your own
-words, as you go. When you're done, send back the SavedVariables file (step 12) and the answers table at
+With `/vprobe watch on`, the probe reads the log by itself: it takes a snapshot each time the bank opens
+and records the log each time it updates. So for the bank steps, just use the bank. `/vprobe note` is
+there if something odd happens, never required. When you're done, send back the SavedVariables file (step 12) and the answers table at
 the end. Anything you can't do (no alt of a lower rank, nobody around) is fine to skip: say so.
 
 ## 0. Install
@@ -21,7 +22,6 @@ Fresh login (log out to character select and back), **away from the bank**:
 
 ```
 /vprobe api
-/vprobe note fresh login, away from the bank
 ```
 
 Note the build line and the missing list it prints.
@@ -56,45 +56,34 @@ At the bank, bank open, on a tab you can deposit to:
 /vprobe watch on
 ```
 
-1. Deposit **1 Linen Cloth** (or any cheap item: "item A"). `/vprobe note deposited A`
-2. Wait about 10 seconds. Deposit **1 of a different item** ("item B"). `/vprobe note deposited B`
-3. Deposit **1 silver** to the bank. `/vprobe note deposited 1s`
-4. Look at the in-game log for that tab: is B above A?
-5. `/vprobe snap order`
+1. Deposit **1 Linen Cloth** (or any cheap item: "item A").
+2. Wait about 10 seconds. Deposit **1 of a different item** ("item B").
+3. Deposit **1 silver** to the bank.
 
-Then later, without moving anything, open the bank and snap again:
-
-- about **15 minutes** later: `/vprobe snap age-15m`
-- about **70 minutes** later: `/vprobe snap age-70m`
-- **next day**: `/vprobe snap age-1d`
-
-Q: what does the in-game log say for A's time each time (e.g. "< 1 hour", "1 hour ago")?
+Then just open the bank again about **15 minutes** later, about **70 minutes** later, and the **next day**.
+Each opening is a snapshot.
 
 ## 4. Five identical deposits
 
 Split five single Linen Cloth in your bags. Deposit them **one at a time**, five separate drags, to the
-same tab. `/vprobe note five single linen`, then `/vprobe snap repeats`.
-
-Q: does the log show five rows, or one row of 5?
+same tab.
 
 ## 5. Moving between tabs
 
-If you can move items between two tabs: drag one stack from tab 1 to tab 2. `/vprobe note moved X tab1→tab2`,
-`/vprobe snap move`.
+If you can move items between two tabs: drag one stack from tab 1 to tab 2.
 
 Q: which tab's log shows the move, or both?
 
 ## 6. Someone else's change
 
 With the bank open on your side and `watch` still on, ask a guildie to deposit or withdraw something from
-a tab you're looking at. `/vprobe note <name> deposited <what>`. Then also a tab you're *not* looking at.
-`/vprobe snap other`.
+a tab you're looking at, then on a tab you're *not* looking at.
 
 Q: did anything change on your screen while it happened, without you clicking?
 
 ## 7. Permissions
 
-If you have an alt in the guild at a lower rank, log in on it, open the bank, `/vprobe snap low-rank`.
+If you have an alt in the guild at a lower rank, log in on it and open the bank.
 Note which tabs that rank can see and whether it can see the money log (Guild Control → Bank tab
 permissions shows it).
 
@@ -162,8 +151,8 @@ where. I'll read their code and licences. If any of them is already what your gu
 | --- | --- | --- |
 | 1 | build line from `/vprobe api` | |
 | 2 | remote-cold found anything? remote-after-visit? | |
-| 3 | B above A? log's time for A at 0 / 15 m / 70 m / 1 d | |
-| 4 | five rows or one? | |
+| 3 | (read from the snapshots) | |
+| 4 | (read from the snapshots) | |
 | 5 | which log showed the move | |
 | 6 | others' changes visible live? on another tab? | |
 | 7 | low-rank tabs and money log visible? | |
